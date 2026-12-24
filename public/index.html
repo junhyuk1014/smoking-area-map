@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>광진구 흡연/금연/단속 지도 (Kakao Maps)</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        /* [수정] iOS 시스템 폰트 스택 적용 */
+        body, html { 
+            margin: 0; 
+            padding: 0; 
+            height: 100%; 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+        }
+        
+        /* [수정] h1: backdrop-filter 추가, 폰트 및 radius 수정 */
+        h1 { 
+            position: absolute;
+            top: 20px; 
+            left: 50%;
+            transform: translateX(-50%);
+            margin: 0;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.85); /* 투명도 약간 조절 */
+            backdrop-filter: blur(5px); /* iOS 프로스티드 글래스 효과 */
+            -webkit-backdrop-filter: blur(5px);
+            border-radius: 12px; /* 부드러운 곡선 */
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+            font-size: 22px; /* 폰트 크기 조절 */
+            font-weight: 600; /* 폰트 굵기 조절 */
+            text-align: center;
+            display: flex;
+            align-items: center;
+            white-space: nowrap; 
+        }
+
+        /* [수정] h2: backdrop-filter 추가, radius 수정 */
+        #current-status-display {
+            position: absolute;
+            top: 85px; /* h1(top 20px) 아래에 위치 */
+            left: 50%;
+            transform: translateX(-50%);
+            margin: 0;
+            padding: 8px 15px;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(5px); /* iOS 프로스티드 글래스 효과 */
+            -webkit-backdrop-filter: blur(5px);
+            border-radius: 12px; /* 부드러운 곡선 */
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            z-index: 1000;
+            font-size: 16px;
+            font-weight: bold;
+            color: #333; /* 기본 텍스트 색상 */
+            text-align: center;
+        }
+
+        /* [수정] iOS 스타일 버튼 (메뉴 내부) */
+        #toggleAddModeBtn, #toggleDeleteModeBtn {
+            width: 100%;
+            padding: 10px 12px;
+            font-size: 14px;
+            font-weight: 600; /* 폰트 굵기 */
+            cursor: pointer;
+            border: none;
+            border-radius: 8px; /* 부드러운 곡선 */
+            background-color: #f0f0f0; /* iOS 스타일 회색 배경 */
+            margin-top: 5px;
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+        /* 추가 버튼: 파란색 텍스트 */
+        #toggleAddModeBtn {
+            color: #007bff;
+        }
+        /* 삭제 버튼: 빨간색 텍스트 */
+        #toggleDeleteModeBtn {
+            color: #dc3545;
+        }
+        
+        /* [수정] iOS 스타일 버튼 활성화 (.active) */
+        #toggleAddModeBtn.active {
+            background-color: #007bff; /* 파란색 배경 */
+            color: white; /* 흰색 텍스트 */
+            border-color: #007bff;
+        }
+        #toggleDeleteModeBtn.active {
+            background-color: #dc3545; /* 빨간색 배경 */
+            color: white; /* 흰색 텍스트 */
+            border-color: #dc3545;
+        }
+
+        /* [수정] 햄버거 메뉴: radius 수정 */
+        #hamburger-menu {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 1002;
+            background: white;
+            border: none;
+            border-radius: 8px; /* 부드러운 곡선 */
+            padding: 10px;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            width: 40px;
+            height: 40px;
+            justify-content: center;
+            align-items: center;
+        }
+        #hamburger-menu .line {
+            width: 24px;
+            height: 3px;
+            background-color: #333;
+            transition: all 0.3s ease;
+            border-radius: 2px;
+        }
+        #hamburger-menu.active .line:nth-child(1) {
+            transform: rotate(45deg) translate(6px, 6px);
+        }
+        #hamburger-menu.active .line:nth-child(2) {
+            opacity: 0;
+        }
+        #hamburger-menu.active .line:nth-child(3) {
+            transform: rotate(-45deg) translate(6px, -6px);
+        }
+        #menu-container {
+            display: none;
+            position: absolute;
+            top: 60px;
+            left: 10px;
+            z-index: 1001;
+        }
+        #menu-container.show {
+            display: block;
+        }
+        /* [수정] 메뉴: backdrop-filter 추가, radius 수정 */
+        #zone-menu {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            padding: 15px;
+            border-radius: 12px; /* 부드러운 곡선 */
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            min-width: 200px;
+        }
+        #zone-menu h3 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+        }
+        #zone-menu label {
+            display: block;
+            margin: 5px 0;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        #map { width: 100%; height: 100vh; }
+        
+        /* [수정] 인포윈도우: radius 수정 */
+        .kakao-infowindow-content {
+            padding: 10px 12px;
+            background-color: white;
+            border-radius: 8px; /* 부드러운 곡선 */
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            font-size: 14px;
+            line-height: 1.4;
+            min-width: 150px;
+        }
+
+        .infowindow-nav-btn {
+            display: inline-block;
+            padding: 5px 8px;
+            margin-top: 8px; /* 위쪽 여백 추가 */
+            background-color: #FFCD12; /* 카카오 노란색 */
+            color: #3C1E1E; /* 카카오 갈색 */
+            text-decoration: none;
+            border-radius: 4px;
+            border: none;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        .infowindow-nav-btn:hover {
+            background-color: #f8c107;
+        }
+        
+        /* [추가] 현위치 이동 버튼 스타일 */
+        #my-location-btn {
+            position: absolute;
+            bottom: 20px;
+            right: 10px; /* 오른쪽 하단으로 변경 */
+            z-index: 1002;
+            background: rgba(255, 255, 255, 0.9);
+            border: none;
+            border-radius: 50%; /* 원형 */
+            width: 40px;
+            height: 40px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            cursor: pointer;
+            font-size: 24px; /* 아이콘 크기 */
+            color: #333; /* 아이콘 색상 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 0;
+            line-height: 1;
+        }
+        #my-location-btn:hover {
+            background: rgba(245, 245, 245, 0.9);
+        }
+
+    </style>
+</head>
+<body>
+
+<h1>광진구 흡연/금연/단속 구역 지도</h1>
+
+<h2 id="current-status-display">위치 확인 중...</h2>
+
+
+<button id="hamburger-menu">
+    <div class="line"></div>
+    <div class="line"></div>
+    <div class="line"></div>
+</button>
+<div id="menu-container">
+    <div id="zone-menu">
+        <h3>구역별 보기</h3>
+        <label><input type="checkbox" id="smoking-zones" checked> 흡연구역</label>
+        <label><input type="checkbox" id="no-smoking-areas" checked> 금연구역</label>
+        <label><input type="checkbox" id="enforcement-zones" checked> 단속구역 (<span id="enforcement-count">0</span>)</label>
+        <hr style="margin: 10px 0;">
+        <button id="toggleAddModeBtn">단속 구역 추가</button>
+        <button id="toggleDeleteModeBtn">단속구역 삭제</button>
+    </div>
+</div>
+
+<button id="my-location-btn">⌖</button>
+
+<div id="map"></div>
+
+<script type="text/javascript"
+        src="/kakao-sdk.js">
+</script>
+
+<script>
+    let map; // 전역 지도 객체
+    const infoWindow = new kakao.maps.InfoWindow({
+        removable: true
+    });
+
+    let isAddMode = false;
+    let isDeleteMode = false;
+    let addModeBtn;
+    let deleteModeBtn; 
+    
+    let smokingMarkers = [];
+    let noSmokingCircles = [];
+    let enforcementMarkers = []; // 단속구역 '마커' 객체 저장
+
+    // === 내 위치(실시간) + 방향(헤딩) 표시 ===
+    let userMarker = null;
+    let userAccuracyCircle = null;
+    let headingDeg = null;
+    let userHeadingOverlay = null;
+    let mylat;
+    let mylong;
+    
+    const arrowEl = document.createElement('div');
+    arrowEl.style.width = '0';
+    arrowEl.style.height = '0';
+    arrowEl.style.borderLeft = '10px solid transparent';
+    arrowEl.style.borderRight = '10px solid transparent';
+    arrowEl.style.borderBottom = '18px solid #007bff';
+    arrowEl.style.filter = 'drop-shadow(0 0 3px rgba(0,0,0,0.4))';
+    arrowEl.style.transformOrigin = '50% 70%';
+    arrowEl.style.animation = 'bounceFlipped 1.5s ease-in-out infinite';
+    
+    const style = document.createElement('style');
+    style.textContent = `
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {
+                transform: translateY(0);
+            }
+            40% {
+                transform: translateY(-8px);
+            }
+            60% {
+                transform: translateY(-4px);
+            }
+        }
+        @keyframes bounceFlipped {
+            0%, 20%, 50%, 80%, 100% {
+                transform: scaleY(-1) translateY(0);
+            }
+            40% {
+                transform: scaleY(-1) translateY(-8px);
+            }
+            60% {
+                transform: scaleY(-1) translateY(-4px);
+            }
+        }
+    `;
+    document.head.appendChild(style);
+
+    function trackUserLocation() {
+    if (!navigator.geolocation) {
+        alert('이 브라우저는 위치 추적을 지원하지 않습니다.');
+        return;
+    }
+
+    navigator.geolocation.watchPosition(
+        (pos) => {
+        // (테스트용 고정 좌표)
+        // const lat = 37.539817; 
+        // const lng = 127.076037;
+        
+        // (실제 GPS 좌표)
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        const acc = pos.coords.accuracy;
+        const loc = new kakao.maps.LatLng(lat, lng);
+        
+        mylong = lng;
+        mylat = lat;
+        
+        // --- 현위치 상태 업데이트 함수 호출 ---
+        updateCurrentStatus();
+
+        // 1) 점 마커 제거, 원(정확도)만 유지
+        if (!userAccuracyCircle) {
+            userAccuracyCircle = new kakao.maps.Circle({
+            map,
+            center: loc,
+            radius: acc,
+            strokeWeight: 1,
+            strokeColor: '#007bff',
+            strokeOpacity: 0.6,
+            fillColor: '#007bff',
+            fillOpacity: 0.12,
+            });
+        } else {
+            userAccuracyCircle.setPosition(loc);
+            const limitedAcc = Math.min(acc, 5);
+            userAccuracyCircle.setRadius(limitedAcc);
+        }
+
+        // 2) 방향(화살표) 오버레이 생성/업데이트
+        if (!userHeadingOverlay) {
+            userHeadingOverlay = new kakao.maps.CustomOverlay({
+            position: loc,
+            content: arrowEl,
+            yAnchor: 0.8,
+            });
+            userHeadingOverlay.setMap(map);
+        } else {
+            userHeadingOverlay.setPosition(loc);
+        }
+
+        // 이동 중이면 GPS heading 사용(정지 시 null일 수 있음)
+        const course = pos.coords.heading;
+        const speed = pos.coords.speed;
+        if (course !== null && !Number.isNaN(course) && speed && speed > 0.5) {
+            headingDeg = course; // 북=0°, 시계방향
+        }
+        if (headingDeg !== null) {
+            arrowEl.style.transform = `rotate(${headingDeg}deg)`;
+        }
+        },
+        (err) => {
+        console.error('위치 추적 오류:', err);
+        alert('위치 권한을 허용해야 실시간 표시가 가능합니다.');
+        },
+        {
+        enableHighAccuracy: true,
+        maximumAge: 5000,
+        timeout: 20000,
+        }
+    );
+    }
+
+    // 현위치 상태 업데이트 함수
+    function updateCurrentStatus() { 
+        const statusEl = document.getElementById('current-status-display');
+        
+        if (!mylat || !mylong || !statusEl) {
+            statusEl.textContent = '위치 확인 중...';
+            statusEl.style.color = '#333';
+            return;
+        }
+
+        const userPos = new kakao.maps.LatLng(mylat, mylong);
+        let isInNoSmoking = false;
+        let isInEnforcement = false;
+
+        // 1. 금연구역(붉은 원) 확인
+        for (const circle of noSmokingCircles) {
+            const circleCenter = circle.getPosition();
+            const circleRadius = circle.getRadius();
+            const polyline = new kakao.maps.Polyline({ path: [userPos, circleCenter] });
+            const distance = polyline.getLength();
+
+            if (distance <= circleRadius) {
+                isInNoSmoking = true;
+                break;
+            }
+        }
+
+        // 2. 단속구역(노란 마커) 확인 (마커 위치 기준 50m 반경)
+        for (const marker of enforcementMarkers) { 
+            const markerCenter = marker.getPosition(); 
+            const markerRadius = 50; // 50m 반경
+            const polyline = new kakao.maps.Polyline({ path: [userPos, markerCenter] });
+            const distance = polyline.getLength();
+
+            if (distance <= markerRadius) {
+                isInEnforcement = true;
+                break;
+            }
+        }
+
+        // 3. 상태 메시지 및 스타일 조합
+        let statusMessages = [];
+        let statusColor = '#333'; // 기본 색상
+
+        if (isInNoSmoking) {
+            statusMessages.push('금연구역');
+            statusColor = '#D32F2F'; // 붉은색
+        }
+        if (isInEnforcement) {
+            statusMessages.push('단속구역');
+            if (!isInNoSmoking) {
+                    statusColor = '#F57F17'; // 주황/노란색 계열
+            }
+        }
+
+        if (statusMessages.length > 0) {
+            statusEl.textContent = `현위치: ${statusMessages.join(' / ')}`;
+            statusEl.style.color = statusColor;
+        } else {
+            statusEl.textContent = '현위치: 흡연가능구역';
+            statusEl.style.color = '#388E3C'; // 녹색
+        }
+    }
+
+
+    // 기기 나침반(정지 시 방향 표시용)
+    function initDeviceOrientation() {
+    if (typeof DeviceOrientationEvent !== 'undefined' &&
+        typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const request = async () => {
+        try { await DeviceOrientationEvent.requestPermission(); } catch {}
+        };
+        window.addEventListener('click', request, { once: true });
+    }
+
+    window.addEventListener('deviceorientation', (e) => {
+        if (e.webkitCompassHeading !== undefined) {
+            headingDeg = e.webkitCompassHeading;
+        } else if (typeof e.alpha === 'number') {
+            headingDeg = (360 - e.alpha);
+        }
+        if (userHeadingOverlay) {
+            arrowEl.style.transform = `rotate(${headingDeg}deg)`;
+        }
+    }, true);
+    }
+
+    
+    // 카운트 업데이트 함수
+    function updateEnforcementCount() {
+        const countElement = document.getElementById('enforcement-count');
+        if (countElement) {
+            countElement.textContent = enforcementMarkers.length;
+        }
+    }
+    
+    // 좌표를 주소로 변환하는 함수
+    function getAddressFromCoords(latitude, longitude) {
+        return new Promise((resolve, reject) => {
+            const geocoder = new kakao.maps.services.Geocoder();
+            const coord = new kakao.maps.LatLng(latitude, longitude);
+            
+            geocoder.coord2Address(coord.getLng(), coord.getLat(), (result, status) => {
+                if (status === kakao.maps.services.Status.OK) {
+                    const data = result[0];
+                    const roadAddress = data.road_address;
+                    const address = data.address;
+                    
+                    let fullAddress = '';
+                    
+                    if (roadAddress) {
+                        fullAddress = `${roadAddress.region_1depth_name} ${roadAddress.region_2depth_name} ${roadAddress.region_3depth_name} ${roadAddress.road_name} ${roadAddress.main_building_no}`;
+                        if (roadAddress.sub_building_no) {
+                            fullAddress += `-${roadAddress.sub_building_no}`;
+                        }
+                    } 
+                    else if (address) {
+                        fullAddress = `${address.region_1depth_name} ${address.region_2depth_name} ${address.region_3depth_name} ${address.address_name}`;
+                    }
+                    
+                    resolve(fullAddress);
+                } else {
+                    reject('주소 변환 실패');
+                }
+            });
+        });
+    }
+
+    // Kakao API 로드가 완료되면 지도를 초기화합니다.
+    kakao.maps.load(() => {
+        initMap();
+        setupZoneMenu();
+    });
+
+    // 1. 카카오 지도 초기화
+    function initMap() {
+        const mapContainer = document.getElementById('map');
+        const gwangjinOffice = new kakao.maps.LatLng(37.5385, 127.0824);
+
+        const mapOptions = {
+            center: gwangjinOffice,
+            level: 4
+        };
+
+        map = new kakao.maps.Map(mapContainer, mapOptions);
+
+        // 지도 초기화 후 데이터 로드 및 표시
+        fetchAndDisplayZones();
+
+        addModeBtn = document.getElementById('toggleAddModeBtn');
+        deleteModeBtn = document.getElementById('toggleDeleteModeBtn');
+
+        addModeBtn.addEventListener('click', toggleAddMode);
+        deleteModeBtn.addEventListener('click', toggleDeleteMode);
+
+        kakao.maps.event.addListener(map, 'click', handleMapClick);
+
+        trackUserLocation();
+        initDeviceOrientation();
+
+        // [추가] 현위치 이동 버튼 이벤트 리스너
+        const myLocationBtn = document.getElementById('my-location-btn');
+        myLocationBtn.addEventListener('click', () => {
+            if (mylat && mylong) {
+                const loc = new kakao.maps.LatLng(mylat, mylong);
+                map.panTo(loc); // 부드럽게 지도를 현위치로 이동
+            } else {
+                alert('아직 현위치를 수신하지 못했습니다. 잠시 후 다시 시도해주세요.');
+            }
+        });
+    }
+
+
+
+
+    // --- 3. 추가 모드 토글 함수
+    function toggleAddMode() {
+        if (isDeleteMode) {
+            toggleDeleteMode();
+        }
+        
+        isAddMode = !isAddMode; 
+
+        if (isAddMode) {
+            addModeBtn.textContent = '추가 중... (지도 클릭) / 취소';
+            addModeBtn.classList.add('active');
+            map.setCursor('crosshair');
+            infoWindow.close();
+        } else {
+            addModeBtn.textContent = '단속 구역 추가';
+            addModeBtn.classList.remove('active');
+            map.setCursor('');
+        }
+    }
+
+    // --- 삭제 모드 토글 함수
+    function toggleDeleteMode() {
+        if (isAddMode) {
+            toggleAddMode();
+        }
+        
+        isDeleteMode = !isDeleteMode; 
+
+        if (isDeleteMode) {
+            deleteModeBtn.textContent = '삭제 중... (아이콘 클릭) / 취소';
+            deleteModeBtn.classList.add('active');
+            map.setCursor('pointer');
+            infoWindow.close();
+        } else {
+            deleteModeBtn.textContent = '단속구역 삭제';
+            deleteModeBtn.classList.remove('active');
+            map.setCursor('');
+        }
+    }
+
+    // --- 4. 지도 클릭 핸들러
+    function handleMapClick(mouseEvent) {
+        if (!isAddMode) {
+            return;
+        }
+        infoWindow.close();
+        
+        const latlng = mouseEvent.latLng;
+        const latitude = latlng.getLat();
+        const longitude = latlng.getLng();
+
+        const zoneName = prompt(
+            `새 단속구역을 추가합니다.\n\n구역 이름을 입력하세요:`
+        );
+
+        if (zoneName) {
+            getAddressFromCoords(latitude, longitude)
+                .then(address => {
+                    addNewEnforcementZone(zoneName, latitude, longitude, address);
+                })
+                .catch(error => {
+                    console.warn('주소 변환 실패, 주소 없이 저장:', error);
+                    addNewEnforcementZone(zoneName, latitude, longitude, '');
+                });
+        }
+        
+        toggleAddMode(); // 모드 해제
+    }
+
+
+    // 2. Axios로 Express 서버에서 모든 구역 데이터 가져오기
+    async function fetchAndDisplayZones() {
+        try {
+            const response = await axios.get('/zones');
+            const data = response.data;
+
+            displaySmokingZones(data.smokingZones);
+            displayNoSmokingAreas(data.noSmokingAreas);
+            displayEnforcementZones(data.enforcementZones);
+            
+            updateEnforcementCount();
+
+        } catch (error) {
+            console.error('데이터 로딩 실패:', error);
+            alert('구역 정보를 불러오는 데 실패했습니다.');
+        }
+    }
+
+    // 4. 새 단속구역 POST 요청 함수
+    async function addNewEnforcementZone(name, latitude, longitude, address = '') {
+        try {
+            const response = await axios.post('/enforcement-zones', {
+                name: name,
+                latitude: latitude,
+                longitude: longitude,
+                address: address
+            });
+
+            if (response.status === 201) {
+                const newZone = response.data;
+                alert(`'${newZone.name}' 구역이 추가되었습니다.`);
+                displayEnforcementZones([newZone]); // 마커로 표시
+                updateEnforcementCount();
+            }
+        } catch (error) {
+            console.error('구역 추가 실패:', error);
+            
+            // [수정] 429 오류(횟수 제한) 감지
+            if (error.response && error.response.status === 429) {
+                // 서버에서 보낸 맞춤 메시지를 표시
+                alert(error.response.data.message || '요청 횟수 제한: 하루에 3번까지만 추가할 수 있습니다.');
+            } else {
+                // 그 외 다른 오류
+                alert('구역 추가에 실패했습니다. (서버 오류)');
+            }
+        }
+    }
+
+    // 5. 단속구역 삭제 DELETE 요청 함수
+    async function deleteEnforcementZone(zoneId, marker) {
+        try {
+            const response = await axios.delete(`/enforcement-zones/${zoneId}`);
+
+            if (response.status === 200) {
+                marker.setMap(null); // 마커 제거
+                
+                const markerIndex = enforcementMarkers.indexOf(marker); // 마커 배열에서 제거
+                if (markerIndex > -1) {
+                    enforcementMarkers.splice(markerIndex, 1);
+                }
+                
+                alert('단속구역이 삭제되었습니다.');
+                updateEnforcementCount();
+                
+                toggleDeleteMode();
+            }
+        } catch (error) {
+            console.error('구역 삭제 실패:', error);
+
+            // [수정] 429 오류(횟수 제한) 감지
+            if (error.response && error.response.status === 429) {
+                // 서버에서 보낸 맞춤 메시지를 표시
+                alert(error.response.data.message || '요청 횟수 제한: 하루에 3번까지만 삭제할 수 있습니다.');
+            } else {
+                // 그 외 다른 오류
+                alert('구역 삭제에 실패했습니다. (서버 오류)');
+            }
+        }
+    }
+
+
+    // 3-1. 흡연구역 (파란 점) 표시
+    function openNavigation(url) {
+        if (!url) {
+            return;
+        }
+        try {
+            window.open(url, '_blank');
+        } catch (e) {
+            alert("팝업이 차단되었거나 오류로 인해 길찾기 창을 열 수 없습니다.");
+        }  
+    }
+
+    function displaySmokingZones(zones) {
+        if (!zones) return;
+        const imageSrc = '/smoking.png';
+        const imageSize = new kakao.maps.Size(31, 35);
+        const markerImage = new kakao.maps.MarkerImage(imageSrc, imageSize);
+
+        zones.forEach(zone => {
+            const lat = zone.location?.coordinates[1];
+            const lng = zone.location?.coordinates[0];
+
+            if (typeof lat !== 'number' || typeof lng !== 'number' || isNaN(lat) || isNaN(lng)) {
+                console.error("Invalid or missing coordinates for zone:", zone);
+                return;
+            }
+
+            const position = new kakao.maps.LatLng(lat, lng);
+            const marker = new kakao.maps.Marker({
+                map: map,
+                position: position,
+                title: zone.name,
+                image: markerImage
+            });
+            smokingMarkers.push(marker);
+
+            kakao.maps.event.addListener(marker, 'click', () => {
+                if (isAddMode || isDeleteMode) {
+                    return;
+                }
+
+                const destName = zone.name;
+                const destLat = lat;
+                const destLng = lng;
+                const zoneId = zone._id;
+                const startName = "현위치"
+                if (!zoneId) {
+                    console.error("Zone ID is missing inside click listener for:", zone);
+                    return;
+                }
+                
+                const kakaoNavUrl = `https://map.kakao.com/link/from/${encodeURIComponent(startName)},${mylat || ''},${mylong || ''}/to/${encodeURIComponent(destName)},${destLat},${destLng}`;
+
+                const content = `
+                    <div class="kakao-infowindow-content" style="padding:10px; min-width:180px; line-height: 1.5;">
+                        <strong>${destName}</strong><br>
+                        <span style="font-size: 12px; color: #007bff;">유형: 흡연구역</span><br>
+                        <small style="font-size: 11px; color: #666;">${zone.address || '주소 정보 없음'}</small><br>
+                        <button class="infowindow-nav-btn" onclick="openNavigation('${kakaoNavUrl}')">길찾기 (Kakao Map)</button>
+                    </div>`;
+
+                infoWindow.setContent(content);
+                infoWindow.open(map, marker);
+            });
+        });
+    }
+
+    // 3-2. 금연구역 (붉은 원) 표시
+    function displayNoSmokingAreas(areas) {
+        if (!areas) return;
+
+        areas.forEach(area => {
+            const centerPosition = new kakao.maps.LatLng(
+                area.location.coordinates[1], // 위도
+                area.location.coordinates[0]  // 경도
+            );
+
+            const circle = new kakao.maps.Circle({
+                map: map,
+                center: centerPosition,
+                radius: area.radius,
+                strokeColor: '#FF0000',
+                strokeOpacity: 0.8,
+                strokeWeight: 2,
+                fillColor: '#FF0000',
+                fillOpacity: 0.3,
+                clickable: true
+            });
+
+            noSmokingCircles.push(circle);
+
+            kakao.maps.event.addListener(circle, 'click', (e) => {
+                if (isAddMode || isDeleteMode) return;
+                const areaDisplay = area.area_sqm ? area.area_sqm.toFixed(1) + '㎡' : '정보 없음';
+                const content = `<div class="kakao-infowindow-content"><strong>${area.name}</strong><br>유형: 금연구역<br>근거: ${area.legal_basis || '정보 없음'}<br>면적: ${areaDisplay}<br><small>${area.address || ''}</small></div>`;
+                infoWindow.setContent(content);
+                infoWindow.setPosition(circle.getPosition());
+                infoWindow.open(map);
+            });
+        });
+    }
+
+    // 3-3. 단속구역 (노란 점) 표시
+    function displayEnforcementZones(zones) {
+        if (!zones) return;
+        const imageSrc = '/attention.png'; 
+        const imageSize = new kakao.maps.Size(31, 35);
+        const markerImage = new kakao.maps.MarkerImage(imageSrc, imageSize);
+
+        zones.forEach(zone => {
+            const position = new kakao.maps.LatLng(
+                zone.location.coordinates[1], // 위도
+                zone.location.coordinates[0]  // 경도
+            );
+
+            const marker = new kakao.maps.Marker({
+                map: map,
+                position: position,
+                title: zone.name,
+                image: markerImage,
+                clickable: true 
+            });
+
+            enforcementMarkers.push(marker);
+
+            kakao.maps.event.addListener(marker, 'click', () => {
+                if (isAddMode) return; 
+                
+                // 삭제 모드일 때
+                if (isDeleteMode) {
+                    if (confirm(`'${zone.name}' 단속구역을 삭제하시겠습니까?`)) {
+                        deleteEnforcementZone(zone._id, marker); 
+                    }
+                    return;
+                }
+                
+                // 일반 모드일 때
+                const content = `<div class="kakao-infowindow-content"><strong>${zone.name}</strong><br>유형: 단속/민원 주의<br><small>${zone.address || ''}</small></div>`;
+                infoWindow.setContent(content);
+                infoWindow.open(map, marker); 
+            });
+        });
+    }
+
+    // 구역별 표시/숨김 기능
+    function setupZoneMenu() {
+        const smokingCheckbox = document.getElementById('smoking-zones');
+        const noSmokingCheckbox = document.getElementById('no-smoking-areas');
+        const enforcementCheckbox = document.getElementById('enforcement-zones');
+        const hamburgerMenu = document.getElementById('hamburger-menu');
+        const menuContainer = document.getElementById('menu-container');
+        
+        hamburgerMenu.addEventListener('click', () => {
+            hamburgerMenu.classList.toggle('active');
+            menuContainer.classList.toggle('show');
+        });
+        
+        smokingCheckbox.addEventListener('change', toggleSmokingZones);
+        noSmokingCheckbox.addEventListener('change', toggleNoSmokingAreas);
+        enforcementCheckbox.addEventListener('change', toggleEnforcementZones);
+    }
+
+    function toggleSmokingZones() {
+        const isChecked = document.getElementById('smoking-zones').checked;
+        smokingMarkers.forEach(marker => {
+            marker.setMap(isChecked ? map : null);
+        });
+    }
+
+    function toggleNoSmokingAreas() {
+        const isChecked = document.getElementById('no-smoking-areas').checked;
+        noSmokingCircles.forEach(circle => {
+            circle.setMap(isChecked ? map : null);
+        });
+    }
+
+    function toggleEnforcementZones() {
+        const isChecked = document.getElementById('enforcement-zones').checked;
+        enforcementMarkers.forEach(marker => { 
+            marker.setMap(isChecked ? map : null);
+        });
+    }
+
+</script>
+
+</body>
+</html>

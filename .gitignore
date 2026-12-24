@@ -1,0 +1,6 @@
+node_modules/
+zones.db
+zones.db-*
+.env
+.env.*
+.DS_Store

@@ -1,0 +1,16 @@
+{
+    "name": "gwangjin-smoking-map",
+    "version": "1.0.0",
+    "description": "광진구 흡연/금연/단속 구역 지도 (Kakao Maps)",
+    "main": "server.js",
+    "scripts": {
+        "start": "node server.js"
+    },
+    "dependencies": {
+        "axios": "^1.12.2",
+        "express": "^4.21.2",
+        "express-rate-limit": "^8.1.0",
+        "request": "^2.88.2",
+        "sqlite3": "^5.1.7"
+    }
+}
